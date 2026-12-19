@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*.*.*'  # Triggers on version tags like v1.0.0
+  # Started by the Cut release workflow on the tag it has just created.
+  workflow_dispatch:
 
 permissions:
   contents: write
