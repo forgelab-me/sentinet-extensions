@@ -22,6 +22,19 @@ A monitoring filter that provides configurable obfuscation of sensitive data in 
 
 📖 [Full Documentation](src/CustomMonitoringFilter/README.md)
 
+### DynamicMock
+
+A pipeline component that answers requests from a JSON file instead of calling a backend, with answers that depend on the path, the query string, the method, the body and the time. For testing and demos.
+
+**Key Features:**
+
+* Fixed bodies, items of a collection, filtered and paged lists
+* Conditions on the request body (for example, a demo sign-in)
+* Dates that stay young: a fixed dataset never ages
+* No state, no backend, no dependency but the Sentinet package
+
+📖 [Full Documentation](src/DynamicMock/README.md)
+
 ### CustomAlert *(Coming Soon)*
 
 Custom alerting extensions for Sentinet monitoring events.
