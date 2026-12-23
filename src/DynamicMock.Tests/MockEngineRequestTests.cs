@@ -55,9 +55,37 @@ namespace DynamicMock.Tests
         [InlineData("")]
         [InlineData("not json")]
         [InlineData("[1, 2]")]
+        [InlineData("""{"user":"demo","user":"demo","password":"secret"}""")]
         public void A_Missing_Or_Unreadable_Body_Falls_Through_To_The_Next_Route(string? body)
         {
             Engine.Respond("POST", "/login", body: body).Status.Should().Be(401);
+        }
+
+        [Theory]
+        [InlineData("""{"user":{"name":"x"}}""", 200)]
+        [InlineData("{}", 404)]
+        [InlineData("""{"user":{"name":"y"}}""", 404)]
+        [InlineData("""{"user":"x"}""", 404)]
+        public void A_When_With_An_Object_Needs_That_Object(string body, int status)
+        {
+            var engine = new MockEngine("""
+                { "routes": [ { "method": "POST", "path": "/l", "when": { "user": { "name": "x" } }, "body": {} } ] }
+                """);
+
+            engine.Respond("POST", "/l", body: body).Status.Should().Be(status);
+        }
+
+        [Fact]
+        public void The_Body_Is_Needed_Only_For_A_Method_That_Has_A_When()
+        {
+            var engine = new MockEngine("""
+                { "routes": [ { "method": "PATCH", "path": "/a", "when": { "x": 1 }, "body": {} },
+                              { "method": "POST", "path": "/b", "status": 204 } ] }
+                """);
+
+            engine.NeedsBody("patch").Should().BeTrue();
+            engine.NeedsBody("POST").Should().BeFalse();
+            engine.NeedsBody("GET").Should().BeFalse();
         }
 
         #endregion
@@ -171,6 +199,22 @@ namespace DynamicMock.Tests
 
             first.Select(x => x!["id"]!.GetValue<int>()).Should().Equal(3, 2);
             second.Select(x => x!["id"]!.GetValue<int>()).Should().Equal(1);
+        }
+
+        [Fact]
+        public void Paging_On_A_Number_That_Is_Not_A_Date_Ignores_The_Clock()
+        {
+            var engine = new MockEngine("""
+                {
+                  "time": { "reference": "2026-12-20T12:00:00Z" },
+                  "data": { "rows": [ { "id": 3 }, { "id": 2 }, { "id": 1 } ] },
+                  "routes": [ { "path": "/rows", "list": "rows", "wrap": "rows", "page": { "before": "id" } } ]
+                }
+                """);
+
+            var rows = Body(engine.Respond("GET", "/rows?before=3", Reference.AddDays(2)))["rows"]!.AsArray();
+
+            rows.Select(x => x!["id"]!.GetValue<int>()).Should().Equal(2, 1);
         }
 
         #endregion

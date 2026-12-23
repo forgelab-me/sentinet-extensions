@@ -26,6 +26,11 @@
     <ProjectReference Include="..\DynamicMock\DynamicMock.csproj" />
   </ItemGroup>
 
+  <!-- The example of the README, checked by PlaceholderExampleTests -->
+  <ItemGroup>
+    <None Include="..\DynamicMock\examples\placeholder.json" Link="placeholder.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />

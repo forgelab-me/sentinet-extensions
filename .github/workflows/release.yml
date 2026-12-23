@@ -36,25 +36,30 @@ jobs:
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:
-        files: src/CustomMonitoringFilter/bin/Release/net10.0/CustomMonitoringFilter.dll
+        files: |
+          src/CustomMonitoringFilter/bin/Release/net10.0/CustomMonitoringFilter.dll
+          src/DynamicMock/bin/Release/net10.0/DynamicMock.dll
         body: |
-          ## CustomMonitoringFilter ${{ github.ref_name }}
+          ## Sentinet extensions ${{ github.ref_name }}
+
+          | File | What it is | Documentation |
+          |---|---|---|
+          | `CustomMonitoringFilter.dll` | Monitoring filter that obfuscates sensitive data | [README](https://github.com/forgelab-me/sentinet-extensions/blob/main/src/CustomMonitoringFilter/README.md) |
+          | `DynamicMock.dll` | Pipeline component that answers requests from a JSON file (Sentinet Node newer than 7.0.2102) | [README](https://github.com/forgelab-me/sentinet-extensions/blob/main/src/DynamicMock/README.md) |
 
           ### Installation
-          1. Download `CustomMonitoringFilter.dll`
-          2. Copy to your Sentinet Node `extensions` folder
+          1. Download the DLL of the extension you want
+          2. Copy it to your Sentinet Node `extensions` folder
           3. Restart the Sentinet Node service
-          4. Configure the filter in Sentinet Console
+          4. Configure it in the Sentinet Console
 
           ### Requirements
           - .NET 10.0 or later
           - Nevatech Sentinet 7.0.1905 or compatible
 
           ### Security
-          - Verify DLL checksum: `Get-FileHash CustomMonitoringFilter.dll -Algorithm SHA256`
+          - Verify a DLL checksum: `Get-FileHash <file>.dll -Algorithm SHA256`
           - See [SECURITY.md](https://github.com/forgelab-me/sentinet-extensions/blob/main/SECURITY.md)
-
-          See [README](https://github.com/forgelab-me/sentinet-extensions/blob/main/src/CustomMonitoringFilter/README.md) for detailed documentation.
         draft: false
         prerelease: false
         generate_release_notes: true

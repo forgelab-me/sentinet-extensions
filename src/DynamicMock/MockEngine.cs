@@ -124,23 +124,37 @@ namespace DynamicMock
             return route["body"]?.DeepClone();
         }
 
+        /// <summary>
+        /// Whether the body of a request has to be read: only a "when" looks at it.
+        /// </summary>
+        /// <param name="method">The HTTP method</param>
+        public bool NeedsBody(string method) => _routes.Any(x =>
+            string.Equals(x.Method, method, StringComparison.OrdinalIgnoreCase) && x.Route.ContainsKey("when"));
+
         // "when": { "password": "x" } only matches a request whose JSON body has these values
         private static bool Sent(JsonNode? when, JsonObject? body)
         {
             foreach (var (name, expected) in when?.AsObject() ?? new JsonObject())
             {
-                if (body is null || Text(body[name]) != Text(expected))
+                if (body is null || !body.TryGetPropertyValue(name, out var sent))
+                    return false;
+
+                // A text and a number are compared as texts ("42" is 42), the rest as whole JSON values
+                if (expected is JsonValue ? Text(sent) != Text(expected) : !JsonNode.DeepEquals(sent, expected))
                     return false;
             }
 
             return true;
         }
 
+        // A body with twice the same name is not readable: it would only fail later, when looked into
         private static JsonObject? ParseObject(string? json)
         {
             try
             {
-                return string.IsNullOrWhiteSpace(json) ? null : JsonNode.Parse(json) as JsonObject;
+                return string.IsNullOrWhiteSpace(json)
+                    ? null
+                    : JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject;
             }
             catch (JsonException)
             {
@@ -173,7 +187,7 @@ namespace DynamicMock
             return item;
         }
 
-        private static JsonObject List(JsonObject route, IEnumerable<JsonNode?> items, NameValueCollection query, TimeSpan delta)
+        private JsonObject List(JsonObject route, IEnumerable<JsonNode?> items, NameValueCollection query, TimeSpan delta)
         {
             // "filters": { "host": "host_id" } keeps the items whose host_id equals the ?host= value
             foreach (var (param, field) in route["filters"]?.AsObject() ?? new JsonObject())
@@ -186,11 +200,13 @@ namespace DynamicMock
             // "page": { "before": "time_nano", "limit": 100, "max": 200 }: newest first, ?before= and ?limit=
             if (route["page"] is { } page)
             {
-                // The caller got its dates already moved: move ?before= back to where the data is
+                // The caller got its dates already moved: move ?before= back to where the data is.
+                // Another number, an id for example, is compared as it is.
                 var beforeField = page["before"]?.GetValue<string>();
                 if (beforeField != null && long.TryParse(query["before"], out var before))
                 {
-                    before -= delta.Ticks * 100;
+                    if (_nanos.Contains(beforeField))
+                        before -= delta.Ticks * 100;
                     items = items.Where(x => x?[beforeField]?.GetValue<long>() < before);
                 }
 
