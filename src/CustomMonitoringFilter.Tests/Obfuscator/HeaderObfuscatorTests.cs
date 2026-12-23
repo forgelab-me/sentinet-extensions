@@ -266,7 +266,7 @@ Content-Type: application/json";
             var result = HeaderObfuscator.Obfuscate(transportData);
 
             // Assert
-            result.Should().Be(transportData); // Should return original for unknown schemes
+            result.Should().Be("Authorization: *******"); // An unknown scheme may be a key on its own
         }
 
         #endregion

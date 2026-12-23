@@ -9,36 +9,38 @@ namespace CustomMonitoringFilter.Obfuscator
     /// </summary>
     internal static class HeaderObfuscator
     {
-        // Compiled regex for JWT token pattern matching
+        // A value that is a JWT and nothing else, after "Bearer" or alone
         private static readonly Regex JwtTokenRegex = new(
-            @"(eyJ[A-Za-z0-9-_+\/=]+\.ey[A-Za-z0-9-_+\/=]+\.)([A-Za-z0-9-_+\/=]+)",
-            RegexOptions.Compiled);
+            @"^(Bearer[ \t]+)?eyJ[A-Za-z0-9\-_+/=]+\.ey[A-Za-z0-9\-_+/=]+\.[A-Za-z0-9\-_+/=]+$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // The headers whose value is a secret: their name and colon, then the value up to the end of the line
+        private static readonly Regex SecretHeaderRegex = new(
+            @"^([ \t]*(?:Authorization|Proxy-Authorization|X-Api-Key|Api-Key|Cookie|Set-Cookie)[ \t]*:[ \t]*)([^\r\n]+)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
         /// <summary>
-        /// Obfuscates authorization headers in transport data.
-        /// Supports JWT, Bearer, Negotiate, NTLM, and Basic authentication schemes.
+        /// Obfuscates the headers that carry a secret: authorization, API keys and cookies.
+        /// A JWT keeps its header and payload; a known scheme keeps its name.
         /// </summary>
         /// <param name="transportData">The HTTP transport data containing headers</param>
-        /// <returns>The transport data with obfuscated authorization headers</returns>
+        /// <returns>The transport data with obfuscated secret headers</returns>
         public static string Obfuscate(string transportData)
         {
             if (string.IsNullOrEmpty(transportData))
                 return transportData;
 
-            var authorization = GetHeader("Authorization", transportData);
-            if (string.IsNullOrEmpty(authorization))
-                return transportData;
+            return SecretHeaderRegex.Replace(transportData, match =>
+            {
+                var name = match.Groups[1].Value;
+                var value = match.Groups[2].Value.Trim();
+                if (value.Length == 0)
+                    return match.Value;
 
-            // Split authorization header to get the value part
-            var parts = authorization.Split(':', 2);
-            if (parts.Length < 2)
-                return transportData;
-
-            var token = parts[1].Trim();
-            var obfuscateToken = ObfuscateAuthToken(token);
-
-            // Replace original token with obfuscated version
-            return transportData.Replace(token, obfuscateToken);
+                return name + (name.Contains("Authorization", StringComparison.OrdinalIgnoreCase)
+                    ? ObfuscateAuthToken(value)
+                    : "*******");
+            });
         }
 
         /// <summary>
@@ -56,7 +58,8 @@ namespace CustomMonitoringFilter.Obfuscator
             string? line;
             while ((line = srTransportData.ReadLine()) != null)
             {
-                if (line.Contains(headerName, StringComparison.OrdinalIgnoreCase))
+                var colon = line.IndexOf(':');
+                if (colon > 0 && line.AsSpan(0, colon).Trim().Equals(headerName, StringComparison.OrdinalIgnoreCase))
                 {
                     return line;
                 }
@@ -78,21 +81,15 @@ namespace CustomMonitoringFilter.Obfuscator
                 return StripSignatureFromJWTToken(token);
             }
 
-            // Handle different authentication schemes
-            if (token.Contains("Bearer", StringComparison.OrdinalIgnoreCase))
-                return "Bearer *******";
+            // A known scheme keeps its name
+            foreach (var scheme in new[] { "Bearer", "Negotiate", "NTLM", "Basic" })
+            {
+                if (token.StartsWith(scheme + " ", StringComparison.OrdinalIgnoreCase))
+                    return scheme + " *******";
+            }
 
-            if (token.Contains("Negotiate", StringComparison.OrdinalIgnoreCase))
-                return "Negotiate *******";
-
-            if (token.Contains("NTLM", StringComparison.OrdinalIgnoreCase))
-                return "NTLM *******";
-
-            if (token.Contains("Basic", StringComparison.OrdinalIgnoreCase))
-                return "Basic *******";
-
-            // Default: return the original token if no known scheme matches
-            return token;
+            // Anything else may be a key on its own: nothing of it is kept
+            return "*******";
         }
 
         /// <summary>

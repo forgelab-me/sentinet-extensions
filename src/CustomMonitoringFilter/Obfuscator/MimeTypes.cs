@@ -37,6 +37,14 @@ namespace CustomMonitoringFilter.Obfuscator
             => TxtTypes.Any(txtType => mimeType.Contains(txtType, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
+        /// Determines if the given MIME type represents a posted form.
+        /// </summary>
+        /// <param name="mimeType">The MIME type to check</param>
+        /// <returns>True if the MIME type is a URL-encoded form, false otherwise</returns>
+        public static bool IsForm(string mimeType)
+            => mimeType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
         /// Attempts to automatically determine the MIME type of a message by parsing it.
         /// Tries XML first, then JSON, and defaults to plain text.
         /// </summary>

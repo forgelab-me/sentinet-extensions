@@ -2,6 +2,8 @@
 using Nevatech.Sentinet.Entities;
 using Nevatech.Sentinet.Monitoring.Filters;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace CustomMonitoringFilter
 {
@@ -14,14 +16,21 @@ namespace CustomMonitoringFilter
         /// <summary>
         /// List of field names to obfuscate in JSON payloads (case-insensitive matching).
         /// </summary>
-        private static readonly string[] FieldsNameList =
+        internal static readonly string[] FieldsNameList =
         [
             "Client_secret",
             "Password",
+            "Access_token",
+            "Refresh_token",
+            "Id_token",
+            "Code_verifier",
             "Image",
             "File",
             "FileBody"
         ];
+
+        // The fixed names, and those of the configuration of this filter
+        private string[] _fields = FieldsNameList;
 
         /// <summary>
         /// List of regex patterns to match and obfuscate field values in payloads.
@@ -38,14 +47,26 @@ namespace CustomMonitoringFilter
         private static readonly string[] FieldNameToRemoveList = [];
 
         /// <summary>
-        /// Imports configuration for the monitoring filter.
-        /// Currently not implemented as configuration is handled via static fields.
+        /// Imports the configuration: names of fields to obfuscate besides the fixed ones,
+        /// separated by commas, semicolons or new lines.
         /// </summary>
-        /// <param name="configuration">Configuration string (not used)</param>
+        /// <param name="configuration">What is inside the CUSTOM-FILTER element, null or empty for none</param>
         public void ImportConfiguration(string configuration)
         {
-            // Configuration is handled via static field declarations
-            // This method can be extended to support dynamic configuration
+            var text = configuration ?? string.Empty;
+            try
+            {
+                // It comes as XML: plain text, CDATA or one element for each name, only the texts count
+                var texts = XElement.Parse($"<x>{text}</x>").DescendantNodes().OfType<XText>().Select(x => x.Value);
+                text = string.Join('\n', texts);
+            }
+            catch (XmlException)
+            {
+                // Not XML: the text is the list
+            }
+
+            _fields = [.. FieldsNameList, .. text.Split([',', ';', '\n', '\r'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         }
 
         /// <summary>
@@ -84,7 +105,7 @@ namespace CustomMonitoringFilter
                     record.RecordedMessage = PayloadObfuscator.Obfuscate(
                         record.RecordedMessage,
                         mimeType,
-                        FieldsNameList,
+                        _fields,
                         FieldsNameRegexList,
                         FieldNameToRemoveList
                     );
@@ -98,9 +119,12 @@ namespace CustomMonitoringFilter
             }
             catch
             {
-                // Swallow exceptions to prevent obfuscation failures from breaking monitoring
-                // The record will be passed through without obfuscation
-                // Consider logging this exception in production environments
+                // A failure must not break monitoring, nor record what could not be cleaned:
+                // the record is kept, without its content
+                if (!string.IsNullOrEmpty(record?.RecordedMessage))
+                    record.RecordedMessage = "***OBFUSCATED***";
+                if (!string.IsNullOrEmpty(record?.TransportData))
+                    record.TransportData = "***OBFUSCATED***";
             }
 
             return nextFilter.WriteRecordAsync(record, context);
