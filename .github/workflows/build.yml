@@ -38,3 +38,10 @@ jobs:
         name: CustomMonitoringFilter-dll
         path: src/CustomMonitoringFilter/bin/Release/net10.0/CustomMonitoringFilter.dll
         retention-days: 90
+
+    - name: Upload DynamicMock
+      uses: actions/upload-artifact@v5
+      with:
+        name: DynamicMock-dll
+        path: src/DynamicMock/bin/Release/net10.0/DynamicMock.dll
+        retention-days: 90

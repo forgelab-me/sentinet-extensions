@@ -1,0 +1,65 @@
+{
+  "notFound": { "error": "no such endpoint" },
+  "time": { "reference": "2026-01-01T12:00:00Z", "nanos": [ "time_nano" ] },
+  "data": {
+    "users": [
+      { "id": 1, "name": "Alice Martin", "username": "alice", "email": "alice@example.com", "role": "admin", "lastSeenAt": "2026-01-01T11:58:00Z" },
+      { "id": 2, "name": "Bruno Keller", "username": "bruno", "email": "bruno@example.com", "role": "editor", "lastSeenAt": "2026-01-01T09:00:00Z" },
+      { "id": 3, "name": "Carla Rossi", "username": "carla", "email": "carla@example.com", "role": "reader", "lastSeenAt": "2025-12-29T12:00:00Z" }
+    ],
+    "posts": [
+      { "id": 6, "userId": 1, "title": "Release 2.4 is out", "body": "Faster search and a new export.", "createdAt": "2026-01-01T11:55:00Z", "time_nano": 1767268500000000000 },
+      { "id": 5, "userId": 2, "title": "Maintenance tonight", "body": "The API restarts at 22:00 UTC.", "createdAt": "2026-01-01T11:00:00Z", "time_nano": 1767265200000000000 },
+      { "id": 4, "userId": 1, "title": "New sandbox", "body": "A sandbox is open for partners.", "createdAt": "2026-01-01T09:00:00Z", "time_nano": 1767258000000000000 },
+      { "id": 3, "userId": 3, "title": "Question about quotas", "body": "Where do I see my usage?", "createdAt": "2025-12-31T12:00:00Z", "time_nano": 1767182400000000000 },
+      { "id": 2, "userId": 2, "title": "Changelog format", "body": "One line per change a user can see.", "createdAt": "2025-12-29T12:00:00Z", "time_nano": 1767009600000000000 },
+      { "id": 1, "userId": 1, "title": "Welcome", "body": "First post of the team board.", "createdAt": "2025-12-25T12:00:00Z", "time_nano": 1766664000000000000 }
+    ],
+    "comments": [
+      { "id": 1, "postId": 6, "email": "bruno@example.com", "body": "The export is what I was waiting for.", "createdAt": "2026-01-01T11:57:00Z" },
+      { "id": 2, "postId": 6, "email": "carla@example.com", "body": "Is there a migration?", "createdAt": "2026-01-01T11:59:00Z" },
+      { "id": 3, "postId": 3, "email": "alice@example.com", "body": "In the profile page, under Usage.", "createdAt": "2025-12-31T13:30:00Z" }
+    ],
+    "todos": [
+      { "id": 1, "userId": 1, "title": "Publish the release notes", "completed": true, "dueAt": "2026-01-01T10:00:00Z" },
+      { "id": 2, "userId": 1, "title": "Renew the certificate", "completed": false, "dueAt": "2026-01-03T12:00:00Z" },
+      { "id": 3, "userId": 2, "title": "Review the quota page", "completed": false, "dueAt": "2025-12-31T12:00:00Z" },
+      { "id": 4, "userId": 3, "title": "Try the sandbox", "completed": false, "dueAt": "2026-01-08T12:00:00Z" }
+    ],
+    "logs": [
+      {
+        "id": "backup",
+        "lines": [
+          "2026-01-01T11:40:00Z backup started",
+          "2026-01-01T11:41:00Z 120 files to copy",
+          "2026-01-01T11:44:00Z upload done",
+          "2026-01-01T11:45:00Z backup finished"
+        ]
+      }
+    ]
+  },
+  "routes": [
+    { "path": "/status", "body": { "status": "ok", "startedAt": "2026-01-01T06:00:00Z" } },
+
+    { "path": "/users", "list": "users", "wrap": "users", "filters": { "role": "role" } },
+    { "path": "/users/{id}", "item": "users", "by": "id", "notFound": { "error": "no such user" } },
+
+    { "path": "/posts", "list": "posts", "wrap": "posts", "filters": { "userId": "userId" },
+      "page": { "before": "time_nano", "limit": 5, "max": 20 } },
+    { "path": "/posts/{id}", "item": "posts", "by": "id", "notFound": { "error": "no such post" } },
+    { "method": "POST", "path": "/posts", "status": 201, "body": { "id": 7 } },
+    { "method": "DELETE", "path": "/posts/{id}", "status": 204 },
+
+    { "path": "/comments", "list": "comments", "wrap": "comments", "filters": { "postId": "postId" } },
+
+    { "path": "/todos", "list": "todos", "wrap": "todos", "filters": { "userId": "userId", "completed": "completed" } },
+
+    { "path": "/jobs/{id}/log", "item": "logs", "by": "id", "omit": [ "id" ],
+      "tail": { "param": "lines", "field": "lines", "values": [ "2", "10" ], "default": "10" },
+      "notFound": { "error": "no such job" } },
+
+    { "method": "POST", "path": "/login", "status": 201, "when": { "username": "alice", "password": "demo" },
+      "body": { "token": "demo-token", "userId": 1 } },
+    { "method": "POST", "path": "/login", "status": 401, "body": { "error": "invalid credentials" } }
+  ]
+}

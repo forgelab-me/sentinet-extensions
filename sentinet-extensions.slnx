@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="src/DynamicMock.Tests/DynamicMock.Tests.csproj" />
+  <Project Path="src/DynamicMock/DynamicMock.csproj" />
   <Project Path="src/CustomMonitoringFilter.Tests/CustomMonitoringFilter.Tests.csproj" />
   <Project Path="src/CustomMonitoringFilter/CustomMonitoringFilter.csproj" />
 </Solution>

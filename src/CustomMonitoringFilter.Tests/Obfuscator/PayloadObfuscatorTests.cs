@@ -217,8 +217,8 @@ namespace CustomMonitoringFilter.Tests.Obfuscator
             // Act
             var result = PayloadObfuscator.Obfuscate(invalidJson, mimeType, _fieldsToObfuscate, _regexToObfuscate, _fieldsToRemove);
 
-            // Assert - Should return original if JSON parsing fails
-            result.Should().Be(invalidJson);
+            // Assert - What cannot be read cannot be cleaned: nothing of it is kept
+            result.Should().Be("***OBFUSCATED***");
         }
 
         [Fact]

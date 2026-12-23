@@ -4,17 +4,19 @@ A .NET monitoring filter extension for Nevatech Sentinet that provides configura
 
 ## Overview
 
-This library implements `IMonitoringFilter` to intercept and sanitize sensitive information in API monitoring records before persistence. It handles authorization headers, JWT tokens, and configurable payload fields across JSON, XML, and plaintext formats.
+This library implements `IMonitoringFilter` to intercept and sanitize sensitive information in API monitoring records before persistence. It handles authorization headers, API keys, cookies, JWT tokens, and configurable payload fields in JSON and posted forms. XML payloads are **not** obfuscated field by field: only the regex patterns apply to them.
 
 ## Features
 
 - JWT token obfuscation preserving header and payload while hashing signatures with SHA256
-- Multi-scheme authorization header support (Bearer, Basic, NTLM, Negotiate)
+- `Authorization` and `Proxy-Authorization` headers: Bearer, Basic, NTLM and Negotiate keep their name, any other value is hidden
+- `X-Api-Key`, `Api-Key`, `Cookie` and `Set-Cookie` headers are hidden
+- Posted forms (`application/x-www-form-urlencoded`) are obfuscated field by field
 - Configurable field-level obfuscation via exact match or regex patterns
 - Recursive processing of nested JSON structures and arrays
 - MIME type detection and format-specific handling
 - HashSet-based lookups (O(1)) and compiled regex for performance
-- Graceful error handling with fallback to unmodified data
+- What cannot be read is recorded as `***OBFUSCATED***`, never as it was
 
 ## Table of Contents
 
@@ -82,15 +84,33 @@ Add the following XML to the Virtual Service configuration:
 
 ## Configuration
 
+### Your Own Fields
+
+Give the names of the fields to obfuscate inside the `CUSTOM-FILTER` element, separated by commas, semicolons or new lines:
+
+```xml
+<MONITORING-FILTERS>
+    <CUSTOM-FILTER name="Obfuscation" type="CustomMonitoringFilter.Obfuscation, CustomMonitoringFilter">token, api_key</CUSTOM-FILTER>
+</MONITORING-FILTERS>
+```
+
+- They are **added** to the fixed list below, never replace it, and each virtual service can have its own
+- A name matches a whole field name of a JSON payload or a posted form, whatever its case
+- Header names and XML elements are not concerned
+
 ### Field-Level Obfuscation
 
-Configure which fields to obfuscate by modifying the `FieldsNameList` array in `Obfuscation.cs`:
+The fields that are always obfuscated are in the `FieldsNameList` array in `Obfuscation.cs`:
 
 ```csharp
-private static readonly string[] FieldsNameList =
+internal static readonly string[] FieldsNameList =
 [
 	"Client_secret",
 	"Password",
+	"Access_token",
+	"Refresh_token",
+	"Id_token",
+	"Code_verifier",
 	"Image",
 	"File",
 	"FileBody"
@@ -119,6 +139,19 @@ private static readonly string[] FieldNameToRemoveList =
 	"SessionId"
 ];
 ```
+
+### What Happens to a Payload
+
+| Payload | Result |
+|---|---|
+| JSON, whatever content type it was sent as | Fields are obfuscated or removed, at any depth of objects and arrays |
+| Posted form | Fields are obfuscated or removed |
+| XML, SOAP | Only the regex patterns apply: **a `<password>` element stays readable** |
+| Plain text, HTML, no content type | Only the regex patterns apply |
+| JSON that cannot be read (truncated, or nested more than 64 levels) | Recorded as `***OBFUSCATED***` |
+| Any other content type (`multipart`, binary, CSV, ...) | Recorded as `***OBFUSCATED***` |
+
+A payload that starts with `{` or `[` is read as JSON, so a plain text that starts that way is hidden too.
 
 ## Examples
 
@@ -191,6 +224,7 @@ Obfuscation.WriteRecordAsync()
 	└─→ PayloadObfuscator.Obfuscate()
 			├─→ PlaintextObfuscator   → Regex patterns
 			├─→ JsonObfuscator        → JSON fields
+			├─→ ObfuscateForm         → Form fields
 			└─→ (XML support future)
 ```
 
@@ -200,14 +234,16 @@ Obfuscation.WriteRecordAsync()
 - Compiled regex patterns for faster matching
 - Single-pass processing minimizes iterations over large payloads
 - Lazy evaluation performs MIME type detection only when needed
-- Exception handling preserves original data on failure
+- A failure never stops monitoring: the record is kept, without its content
 
 ## Security
 
 - JWT signatures are hashed with SHA256 to prevent replay while maintaining debuggability
 - Case-insensitive matching prevents bypass through casing variations
 - Recursive obfuscation handles deeply nested JSON structures
-- Graceful failure handling ensures original data is never exposed due to processing errors
+- A message that cannot be read, or a processing error, records `***OBFUSCATED***` instead of the original data
+- Secrets are found by field and header name: check the list against your own APIs, and look at a few records after you deploy
+- Query strings and XML fields are not obfuscated
 
 ## Testing
 
